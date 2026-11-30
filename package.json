@@ -1,8 +1,8 @@
 {
   "name": "@local/dsh-preset-research-ppt",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "「科研PPT制作」——面向科研汇报（组会/开题/答辩/会议/基金）的 DeepSeek Harness Agent 预设：叙事结构、结论式行动标题、学术语体与 AI 腔机检、16:9 学术栅格、按投放尺寸出图、原生三线表与公式、讲稿备注、渲染后视觉质检。",
+  "description": "「科研PPT制作」——面向科研汇报（组会/开题/答辩/会议/基金）的 DeepSeek Harness Agent 预设：叙事结构、结论式行动标题、学术语体与 AI 腔机检、16:9 学术栅格（modern/plain 两档）、按投放尺寸出图、来源行只写引文的规范、原生三线表与公式、讲稿备注、渲染后视觉质检。",
   "keywords": [
     "dsh",
     "deepseek-harness",

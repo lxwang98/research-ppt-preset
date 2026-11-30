@@ -1,6 +1,6 @@
 ---
 name: ppt-design-system
-description: 科研 PPT 的视觉规范与可执行设计令牌：16:9 栅格与页边距、字号阶梯（标题/正文/图注/脚注）、六套学术配色与语义色、三线表样式、页脚与页码、封面/章节页/内容页母版参数。配 scripts/deckkit.py 直接生成合规骨架。排版、配色、字号拿不准时读它。
+description: 科研 PPT 的视觉规范与可执行设计令牌：16:9 栅格与页边距、字号阶梯（标题/正文/图注/脚注）、六套学术配色与语义色、三线表样式、页脚与页码、来源行与引文行的写法、modern/plain 两档版式、封面/章节页/内容页母版参数。配 scripts/deckkit.py 直接生成合规骨架。排版、配色、字号拿不准时读它。
 ---
 
 # 科研 PPT 视觉规范（可执行版）
@@ -92,15 +92,57 @@ description: 科研 PPT 的视觉规范与可执行设计令牌：16:9 栅格与
 
 **公式**：原生 PowerPoint 公式（OMML），行内与独立式都用 18 pt；符号说明用 12.5 pt 三线表或一行 "其中 x 表示…"。
 
-**引文**：页内用上标 [3] 或 "（Zhang et al., 2024）"，12 pt；参考文献页 12→14 pt，只列引用过的。
+**引文**：页内用上标 [3] 或 "（Zhang et al., 2024）"，12 pt；参考文献页 12→14 pt，只列引用过的。页面左下角的来源行写法见下一节。
 
-## 6. 代码入口
+## 6. 来源行与引文行（1.2.0，硬规则）
+
+借用文献的图、数据、结论，只在版心左下放**一行引文**，写法固定：
+
+```
+Singh S et al 2024, Microbiome
+Aune D et al 2016, BMJ；Zhang B et al 2018, Eur J Clin Nutr
+```
+
+- **只写引文本体**：`作者 et al 年份, 期刊`。不写"依据：""数据：""来源：""资料来源""原图取自"。
+- **不写后缀说明**：许可（CC BY 4.0）、"仅裁取面板"、图内口径（N = 37 为测试集、iMB/yMB 是哪个组）一律进**备注页**，不占版面。归属信息不能丢，换个地方放。
+- **颜色与正文同为墨色**，不用 muted 灰；加粗；中文楷体 + 英文 Times New Roman（plain 档位），或跟随全篇无衬线字体（modern 档位）。
+- **一条一行**：15 pt 起步，长串自动降到 11–13 pt；仍要折行就删后缀或拆到备注，绝不让它变成两行压住页底。
+- 多条用"；"分隔，一页 ≤ 4 条。与图内自带引文重复时**裁图去重**——同一出处在一页上只出现一次。
+- 例外一：`数据：本组 n = 12，2026 年 3 月` 这类"本组数据"没有文献，可以留前缀。
+- 例外二：参考文献页仍用完整著录，不受本节约束。
+
+反例（`deck_audit.py --profile plain` 会判 ERROR）：
+
+| 错在 | 例子 |
+|---|---|
+| 前缀 | `原图取自 Singh S et al 2024, Microbiome` |
+| 后缀注解 | `Aune D et al 2016, BMJ（每 90 g/d）；两套剂量口径不可直接合并` |
+| 灰色 | 12 页里有 11 页来源行是 `#6B7785`，投影后几乎看不见 |
+| 与图内重复 | 图上印着 `Thevaranjan 2017`，页脚又写一行同作者 |
+
+## 7. 两个档位：modern / plain
+
+同一套栅格，两种成品观感。开工前问一句"有没有既定的参考 deck"，有就照它选档位。
+
+| | modern（默认） | plain（个人/低调汇报） |
+|---|---|---|
+| 字体 | Microsoft YaHei + Arial | **楷体 + Times New Roman** |
+| 标题 | 26 pt 加粗，kicker 小标 + 页码 | 26 pt 加粗，左上角单行，**无 kicker、无页脚、无页码** |
+| 正文 | 要点 ≤ 3 条、每栏短句 | 一句一行、可到 5–6 行，靠行距拉开 |
+| 图 | 左图右文（图 6.90 in） | 图铺满版心（12.5 in） |
+| 图注 | 图下 12 pt muted | 一般在图内，页面不再重复 |
+| 来源行 | 10.5 pt muted | 15 pt 加粗墨色（见上节） |
+| 强调 | 本文方法用 emphasis 色 | 一律墨色，靠加粗与字号分级 |
+
+`deckkit.Deck(profile="plain")` 会把字体、边距、页脚开关、来源行样式一次切好；`deck_audit.py --profile plain` 会额外查"灰字 / 前缀 / 页码"。
+
+## 8. 代码入口
 
 `scripts/deckkit.py` 把以上全部实现为函数（python-pptx）：
 
 ```python
 from deckkit import Deck, PALETTES
-d = Deck(palette="navy", lang="zh", footer="王林雪 ｜ 华中农业大学 · 2026")
+d = Deck(palette="navy", lang="zh", footer="汇报人 ｜ 单位 · 2026")
 d.cover(eyebrow="学位论文答辩", title="…", subtitle="…")   # 结论式副标题
 d.section("02", "方法")
 d.content("双通道注意力把 F1 提升到 0.86")                  # 行动标题
@@ -108,19 +150,44 @@ d.bullets(["…", "…"])
 d.figure_left("figs/fig3.png", caption="图 3 ｜ …", source="…")   # 左图右文
 d.three_line_table(rows, header=[...], caption="表 2 ｜ …")
 d.save("out/deck.pptx")
+
+# plain 档位：楷体 + Times New Roman、无页脚页码、图铺满、来源行只写引文
+d = Deck(palette="gray", profile="plain")
+d.content("全谷物把风险降 17%，落到人身上是 0.43 年")
+d.figure("figs/fig4.png", top=1.05, max_h=4.6,
+         credit="Aune D et al 2016, BMJ；Eriksen AK et al 2024, Eur J Nutr")
+d.save("out/deck.pptx")
+
+# 固定骨架 + 左侧章节轨（文献汇报六节 / 工作汇报五节）
+LIT = ["文献基本信息", "研究背景和意义", "研究思路", "技术路线", "研究结果和讨论", "研究启示"]
+d = Deck(palette="gray", profile="plain")
+d.set_body(left=2.72, width=10.2)        # 让出左侧 2.55 in 的导航轨
+d.cover(eyebrow="文献汇报", title="…", subtitle="…")
+for i, sec in enumerate(LIT):
+    d.rail(LIT, i)                        # 每页画一次，当前节加粗
+    d.content(f"{sec}：这一节要回答什么")
+    d.bullets(["…"])
+d.save("out/lit.pptx")
 ```
 
-生成后用 `slide-visual-qa/scripts/render_pptx.ps1` 导出 PNG 逐页目检，再用 `deck_audit.py` 查字号/溢出/占位符。
+骨架齐全与否可直接机检：
 
-## 7. 自查
+```bash
+python deck_audit.py out/lit.pptx --profile plain --skeleton lit    # 或 work
+```
+
+生成后用 `slide-visual-qa/scripts/render_pptx.ps1` 导出 PNG 逐页目检，再用 `deck_audit.py` 查字号/溢出/占位符/来源行（`--profile plain` 会额外查灰字、前缀、页码）。
+
+## 9. 自查
 
 ```
-□ 每页元素都在栅格内（左右 0.85 / 上 0.55 / 下 0.30）
-□ 字号只出现 6 档中的值，正文 ≥ 16 pt
+□ 每页元素都在栅格内（modern 左右 0.85 / plain 左右 0.40，上 0.55 / 下 0.30）
+□ 字号只出现档位表里的值，正文 ≥ 16 pt
 □ 字体家族唯一；无宋体回退
-□ 颜色 ≤ 3 种（不含中性色与语义色），无渐变/阴影/立体
+□ 颜色 ≤ 3 种（不含中性色与语义色），无渐变/阴影/立体；plain 档位文字全为墨色
 □ 标题下没有横线，页面上没有装饰图标
 □ 表格是三线表，最优值加粗且有颜色
-□ 图注在图下 12 pt，来源 10.5 pt，均在版心内
-□ 页脚统一，页码从封面之后开始计
+□ 图注在图下 12 pt
+□ 来源行只写"作者 et al 年份, 期刊"，无前缀无后缀，墨色加粗、一条一行；许可与统计口径在备注里
+□ 页脚统一（plain 档位无页脚），页码从封面之后开始计
 ```

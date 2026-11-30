@@ -5,7 +5,7 @@
 调用方只需要给"论点 + 内容"，不用再算坐标。
 
     from deckkit import Deck
-    d = Deck(palette="navy", footer="王林雪 ｜ 华中农业大学")
+    d = Deck(palette="navy", footer="汇报人 ｜ 单位")
     d.cover(eyebrow="学位论文答辩", title="…", subtitle="…")
     d.section("02", "方法")
     d.content("双通道注意力把 F1 提升到 0.86")
@@ -86,6 +86,48 @@ FONTS = {
     "en": ("Arial", "Arial"),
 }
 
+# plain 档位只允许一种文字颜色：正文墨色。凡出现这些"灰/次级墨色"一律压成 PLAIN_INK。
+PLAIN_INK = "16202B"
+PLAIN_INK_REMAP = {"1A1A1A", "33404D", "44505C", "3F4A56", "6B7785", "6B6B6B", "6E6E6E"}
+
+# 两套版式档位（1.2.0 新增）
+#   modern —— 本预设的默认现代版式：无衬线、页脚页码、图注/来源 muted、三色强调
+#   plain  —— 用户本人例会 deck 的朴素版式：左上单行标题、无页脚页码无小标签、
+#             图铺满版心、图下一句加粗结论、来源行只写纯引用且与正文同为墨色
+PROFILES = {
+    "modern": {
+        "fonts": FONTS["zh"],          # (latin, ea)
+        "footer": True,                # 画页脚与页码
+        "left": MARGIN_L,              # 0.85
+        "title_top": TITLE_T,          # 0.55
+        "title_w": BODY_W,             # 11.633
+        "body_w": BODY_W,
+        "credit_pt": 10.5,
+        "credit_color": MUTED,
+        "credit_bold": False,
+        "credit_y": FOOT_T,            # 6.85
+        "bullet_w": FIG_W,             # 默认要点宽（左图右文）
+    },
+    "plain": {
+        "fonts": ("Times New Roman", "楷体"),
+        "footer": False,
+        "left": 0.40,
+        "title_top": 0.22,
+        "title_w": 12.53,
+        "body_w": 12.53,
+        "credit_pt": 15,
+        "credit_color": INK,           # 与正文同色，不用灰
+        "credit_bold": True,
+        "credit_y": 6.85,
+        "bullet_w": 12.53,             # 朴素版式：要点占一整行
+    },
+}
+
+# 来源行/引文行里不允许出现的前缀（1.2.0）
+CREDIT_PREFIX = ("依据：", "依据:", "数据：", "数据:", "来源：", "来源:",
+                 "资料来源", "原图取自", "图片取自", "出处：", "出处:",
+                 "文献来源", "据统计", "注：")
+
 
 def rgb(h: str) -> RGBColor:
     return RGBColor.from_string(h.lstrip("#").upper())
@@ -93,19 +135,25 @@ def rgb(h: str) -> RGBColor:
 
 # ---------------------------------------------------------------- 底层工具
 
-def _apply_font(run, name: str, size: float, bold: bool = False, color: str = INK):
-    """同时设置 latin / ea / cs 字体，避免中文回退成宋体。"""
+def _apply_font(run, name: str, size: float, bold: bool = False, color: str = INK,
+                ea: str | None = None):
+    """同时设置 latin / ea / cs 字体，避免中文回退成宋体。
+
+    name 是拉丁字体（Times New Roman / Arial），ea 是中文字体（楷体 / Microsoft YaHei）。
+    plain 档位要的是"英文 Times New Roman + 中文楷体"，两者分开设置。
+    """
+    ea = ea or name
     f = run.font
     f.name = name
     f.size = Pt(size)
     f.bold = bold
     f.color.rgb = rgb(color)
     rPr = run._r.get_or_add_rPr()
-    for tag in ("a:ea", "a:cs"):
+    for tag, face in (("a:ea", ea), ("a:cs", ea)):
         el = rPr.find(qn(tag))
         if el is None:
             el = etree.SubElement(rPr, qn(tag))
-        el.set("typeface", name)
+        el.set("typeface", face)
 
 
 def _set_bullet(p, char: str = "•", indent_in: float = 0.28, color: str = None):
@@ -184,13 +232,17 @@ class Deck:
     lang: str = "zh"
     footer: str = ""
     page_fmt: str = "{n} / {total}"
+    profile: str = "modern"        # modern | plain（见 PROFILES）
     warn: list = field(default_factory=list)
 
     def __post_init__(self):
         if self.palette not in PALETTES:
             raise ValueError(f"unknown palette {self.palette!r}; choose from {list(PALETTES)}")
+        if self.profile not in PROFILES:
+            raise ValueError(f"unknown profile {self.profile!r}; choose from {list(PROFILES)}")
         self.pal = PALETTES[self.palette]
-        self.font_lat, self.font_ea = FONTS.get(self.lang, FONTS["zh"])
+        self.p = PROFILES[self.profile]
+        self.font_lat, self.font_ea = self.p["fonts"]
         self.prs = Presentation()
         self.prs.slide_width = Inches(SW)
         self.prs.slide_height = Inches(SH)
@@ -198,6 +250,8 @@ class Deck:
         self.counted = []          # 参与页码的内容页
         self.page_slots = []       # 待回填页码的文本框
         self._section_no = 0
+        self.body_left = None   # 导航轨布局时的正文左边距
+        self.body_width = None
 
     # -- 基本页 ---------------------------------------------------------
     def _slide(self):
@@ -211,7 +265,7 @@ class Deck:
         p.space_before = Pt(space_before)
         run = p.add_run()
         run.text = text
-        _apply_font(run, self.font_lat, size, bold, color)
+        _apply_font(run, self.font_lat, size, bold, color, ea=self.font_ea)
         return p
 
     def _fill(self, shape, color):
@@ -259,6 +313,55 @@ class Deck:
             self._para(tb3.text_frame.paragraphs[0], meta, TYPE["cover_meta"], MUTED)
         return s
 
+    def set_body(self, left=None, width=None):
+        """锁定正文区几何（放左侧导航轨时用：set_body(left=2.72, width=10.2)）。"""
+        if left is not None:
+            self.body_left = left
+        if width is not None:
+            self.body_width = width
+        return self
+
+    def _geom(self, left, width, default_w_key="body_w"):
+        L = left if left is not None else (
+            self.body_left if self.body_left is not None else self.p["left"])
+        if width is not None:
+            return L, width
+        base = self.p[default_w_key]
+        if self.body_left is None:
+            return L, base
+        # 版心右移了多少，默认宽度就减多少（守卫最小宽度）
+        shift = self.body_left - self.p["left"]
+        W = self.body_width if self.body_width is not None else max(2.0, base - shift)
+        if default_w_key != "body_w":
+            W = max(2.0, base - shift)
+        return L, W
+
+    # -- 左侧章节导航（文献汇报 / 工作汇报模板的"进度轨"） ----------------
+    def rail(self, sections, active: int, *, x=None, y: float = 2.10,
+             w: float = 2.55, gap: float = 1.02, size: float = 14):
+        """在页面左侧竖排章节名，active 那一条加粗（modern 用墨色 + 灰，plain 全墨色）。
+
+        文献汇报/工作汇报的参考 deck 用一条常驻导航轨表示"现在讲到第几节"，
+        比每页一个章节封面更省页数，听众也不会迷路。节数多时自动压缩行距，
+        保证最后一条落在下边距之上（下边距 0.30 in）。
+        """
+        x = self.p["left"] if x is None else x
+        if not 0 <= active < len(sections):
+            raise ValueError(f"active 越界：{active} / {len(sections)}")
+        n = len(sections)
+        bottom = SH - 0.85          # 停在来源行之上，别压到下边距
+        if n > 1:
+            gap = min(gap, (bottom - y - 0.46) / (n - 1))
+            if gap < 0.62:
+                y = max(0.55, bottom - 0.46 - gap * (n - 1))
+                self.warn.append(f"导航轨 {n} 节已压缩到 {gap:.2f} in 行距，建议分节或减字")
+        s = self.prs.slides[-1]
+        for i, name in enumerate(sections):
+            tb = _textbox(s, x, y + i * gap, w, 0.46)
+            color = INK if i == active else MUTED
+            self._para(tb.text_frame.paragraphs[0], name, size, color, bold=(i == active))
+        return s
+
     # -- 章节页 ---------------------------------------------------------
     def section(self, number: str, title: str, subtitle: str = "", total: int | None = None):
         s = self._slide()
@@ -279,19 +382,48 @@ class Deck:
     # -- 内容页框架 -----------------------------------------------------
     def content(self, action_title: str, *, numbered: bool = True, footer: bool = True):
         s = self._slide()
-        tb = _textbox(s, MARGIN_L, TITLE_T, BODY_W, TITLE_H)
+        L, W = self._geom(None, None, "title_w")
+        tb = _textbox(s, L, self.p["title_top"], W, TITLE_H)
         lines = self._write_lines(tb.text_frame, action_title, TYPE["h1"], INK,
                                   bold=True, spacing=1.15)
-        n = max(est_lines(t, BODY_W, TYPE["h1"]) for t in lines)
+        n = max(est_lines(t, W, TYPE["h1"]) for t in lines)
         if n > 1:
             self.warn.append(f"行动标题超宽换行（>1 行/32 字）：{action_title[:18]}…")
         if numbered:
             self.counted.append(s)
-        if footer:
+        if footer and self.p["footer"]:
             self._footer(s)
         return s
 
+    def credit(self, text: str, *, left=None, top=None, width=None):
+        """来源行 / 引文行（1.2.0）。
+
+        只写引文本体：`Singh S et al 2024, Microbiome`；多条用"；"分隔。
+        不写"依据：/数据：/原图取自"，不写"仅裁取面板"这类说明——许可与图内口径进备注。
+        plain 档位：15 pt 加粗、墨色、楷体＋Times New Roman；
+        modern 档位：10.5 pt muted（保留下边距的脚注外观）。
+        """
+        left, width = self._geom(left, width, "body_w")
+        size = self.p["credit_pt"]
+        if any(text.startswith(pf) for pf in CREDIT_PREFIX):
+            self.warn.append(f"来源行带了前缀（应只写作者 et al 年份, 期刊）：{text[:24]}")
+        # 一条来源行必须在一行内（两行会压到页底）：长串先降字号，最低 11 pt
+        while size > 11 and est_lines(text, width, size) > 1:
+            size = max(11.0, size - 1.0)
+        n = est_lines(text, width, size)
+        y = top if top is not None else self.p["credit_y"]
+        if n > 1 and top is None:
+            y -= (n - 1) * size * 1.15 / 72.0          # 折行时整体上移，避免压到页底
+        if n > 1:
+            self.warn.append(f"来源行在 {size:.0f} pt 仍折行，建议删后缀或拆到备注：{text[:24]}")
+        tb = _textbox(self.prs.slides[-1], left, y, width, 0.30 * n + 0.10)
+        self._write_lines(tb.text_frame, text, size, self.p["credit_color"],
+                          bold=self.p["credit_bold"], spacing=1.15)
+        return tb
+
     def _footer(self, s):
+        if not self.p["footer"]:          # plain 档位：没有页脚、没有页码
+            return
         if self.footer:
             tb = _textbox(s, MARGIN_L, FOOT_T, 8.0, FOOT_H)
             self._para(tb.text_frame.paragraphs[0], self.footer, TYPE["source"], MUTED)
@@ -302,8 +434,9 @@ class Deck:
         self.page_slots.append(tb2)
 
     # -- 文本块 ---------------------------------------------------------
-    def bullets(self, items: Sequence[str], *, left=MARGIN_L, top=BODY_T,
-                width=FIG_W, size=TYPE["body"], numbered=False, gap=14):
+    def bullets(self, items: Sequence[str], *, left=None, top=BODY_T,
+                width=None, size=TYPE["body"], numbered=False, gap=14):
+        left, width = self._geom(left, width, "bullet_w")
         body = "\n".join(items)
         need = sum(est_lines(t, width, size) for t in items) * (size * LINE_SPACING) / 72.0
         need += (len(items) - 1) * gap / 72.0
@@ -320,14 +453,18 @@ class Deck:
                 _set_bullet(p, indent_in=0.28)
         return tb
 
-    def h2(self, text: str, *, left=MARGIN_L, top=BODY_T, width=FIG_W):
+    def h2(self, text: str, *, left=None, top=BODY_T, width=None):
+        left = self.p["left"] if left is None else left
+        width = self.p["bullet_w"] if width is None else width
         tb = _textbox(self.prs.slides[-1], left, top, width, 0.40)
         self._para(tb.text_frame.paragraphs[0], text, TYPE["h2"], self.pal.primary, bold=True)
         return tb
 
-    def callout(self, text: str, *, left=MARGIN_L, top=5.72, width=BODY_W,
+    def callout(self, text: str, *, left=None, top=5.72, width=None,
                 color=None, size=TYPE["body"]):
         """一句 'so what' 结论条：左侧 3pt 色条 + 文字，不用底色块。"""
+        left = self.p["left"] if left is None else left
+        width = self.p["body_w"] if width is None else width
         color = color or self.pal.emphasis
         n = est_lines(text, width - 0.22, size)
         h = size * 1.22 / 72.0 * n
@@ -340,11 +477,21 @@ class Deck:
         return tb
 
     # -- 图 -------------------------------------------------------------
-    def figure(self, path: str, *, caption="", source="", left=MARGIN_L,
-               top=BODY_T, width=FIG_W, max_h=BODY_H):
+    def figure(self, path: str, *, caption="", source="", credit=None, left=None,
+               top=BODY_T, width=None, max_h=BODY_H):
+        left = self.p["left"] if left is None else left
+        width = self.p["body_w"] if width is None else width
         from PIL import Image
         with Image.open(path) as im:
             pw, ph = im.size
+        # 图注 + 来源要留出空间，别压到底部页脚带（modern 有页脚，plain 无）
+        reserve = 0.0
+        if caption:
+            reserve += 0.10 + 0.30
+        if source:
+            reserve += 0.26
+        if self.p["footer"] and (caption or source):
+            max_h = min(max_h, FOOT_T - 0.06 - top - reserve)
         w, h = width, width * ph / pw
         if h > max_h:
             h, w = max_h, max_h * pw / ph
@@ -360,6 +507,8 @@ class Deck:
             tb2 = _textbox(self.prs.slides[-1], left, y, width, 0.26)
             self._para(tb2.text_frame.paragraphs[0], source, TYPE["source"], MUTED)
             y += TYPE["source"] * 1.2 / 72.0
+        if credit:
+            self.credit(credit, left=left, width=width)
         return y + 0.12
 
     # -- 三线表 ---------------------------------------------------------
@@ -457,11 +606,34 @@ class Deck:
     def notes(self, text: str):
         self.prs.slides[-1].notes_slide.notes_text_frame.text = text
 
+    def _force_plain_ink(self):
+        """plain 档位：把墨色/次级墨色/灰色/调色板强调色统一压成 #16202B（白字不动）。"""
+        remap = set(PLAIN_INK_REMAP) | {self.pal.primary, self.pal.accent, self.pal.emphasis}
+
+        def fix(tf):
+            for para in tf.paragraphs:
+                for run in para.runs:
+                    try:
+                        if str(run.font.color.rgb) in remap:
+                            run.font.color.rgb = RGBColor.from_string(PLAIN_INK)
+                    except (AttributeError, TypeError, ValueError):
+                        pass
+        for slide in self.prs.slides:
+            for sh in slide.shapes:
+                if sh.has_text_frame:
+                    fix(sh.text_frame)
+                if getattr(sh, "has_table", False) and sh.has_table:
+                    for row in sh.table.rows:
+                        for cell in row.cells:
+                            fix(cell.text_frame)
+
     def save(self, path: str):
         total = len(self.counted)
         for i, tb in enumerate(self.page_slots, start=1):
             run = tb.text_frame.paragraphs[0].runs[0]
             run.text = self.page_fmt.format(n=i, total=total)
+        if self.profile == "plain":
+            self._force_plain_ink()
         out = os.path.abspath(path)
         os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         self.prs.save(out)

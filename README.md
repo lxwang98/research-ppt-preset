@@ -14,7 +14,7 @@
 
 - 预设 id：`research-ppt`
 - 预设名：`科研PPT制作`
-- 版本：`1.1.0`
+- 版本：`1.2.0`
 - 技能数：13
 - 许可：MIT（整合的上游技能见 [SOURCES.md](presets/research-ppt/SOURCES.md)）
 
@@ -142,6 +142,9 @@ shell（按平台二选一）→ 时间上下文 → 文件系统/搜索 → 后
 - **每页**：一页一事、要点 ≤ 3 条、每条 ≤ 20 字、正文 ≤ 40 字（末页 60）。
 - **动画**：默认没有；只允许"逐条出现"控制节奏。
 
+两个档位（`Deck(profile="plain")` 切换）：**modern** 走雅黑+Arial、页脚页码、左图右文；
+**plain** 走楷体+Times New Roman、无页脚页码、图占满 12.5 in 版心、页面文字全墨色——用户有既往 deck 时照它选。
+
 六套配色（primary / accent / emphasis）：
 
 | 名称 | primary | accent | emphasis | 适用 |
@@ -152,6 +155,61 @@ shell（按平台二选一）→ 时间上下文 → 文件系统/搜索 → 后
 | ochre | `#4A3728` | `#8C5A2B` | `#4C7A62` | 地质/考古/材料 |
 | indigo | `#14213D` | `#3D5A80` | `#A23B72` | 医学/神经科学 |
 | gray | `#1A1A1A` | `#6E6E6E` | `#B3261E` | 极简/黑白打印 |
+
+---
+
+## 来源行与引文（1.2.0 新增）
+
+页面上借用别人的图、数据、结论，只在版心左下放**一行引文**，写法固定：
+
+```
+Singh S et al 2024, Microbiome
+Aune D et al 2016, BMJ；Zhang B et al 2018, Eur J Clin Nutr
+```
+
+```diff
+- 原图取自 Singh S et al 2024, Microbiome（仅 B、C 面板）；CC BY 4.0，仅裁取面板。
++ Singh S et al 2024, Microbiome
+```
+
+- 只写 `作者 et al 年份, 期刊`，**不要**"依据：""数据：""来源：""原图取自"这些前缀，也不在引文后面挂解释。
+- 许可（CC BY 4.0、"仅裁取面板"）与统计口径（N = 37 为测试集、iMB/yMB 是哪个组）写进**备注页**——版面留引文，归属照样交代。
+- 墨色加粗、不用灰；中文楷体 + 英文 Times New Roman（plain 档位）；一条一行，15 pt 起、长串自动降到 11–13 pt。
+- 多条用"；"分隔，一页 ≤ 4 条；图内已印引文就裁图去重，同一出处一页只出现一次。
+- 只有"本组数据、没有文献"才允许前缀：`数据：本组 n = 12，2026 年 3 月`。
+- 参考文献页不受此限，仍用完整著录。
+
+`deck_audit.py --profile plain` 会把这四条当机器可判项来查：灰字/彩色字、页眉页脚页码、来源行带前缀、
+来源行是否加粗；`deckkit.Deck.credit()` 在生成时就按这条规则排（并且会打印越线预警）。
+
+---
+
+## 两类汇报的固定骨架（1.2.0 新增）
+
+课题组的文献汇报和工作汇报，章节是固定的——缺一节就是结构缺陷，不是风格问题：
+
+| 骨架 | 必含章节（按此顺序） |
+|---|---|
+| **文献汇报** | 文献基本信息 → 研究背景和意义 → 研究思路 → 技术路线 → 研究结果和讨论 → 研究启示 |
+| **工作汇报** | 研究背景 → 技术路线 → 前期进展 → 近期进展 → 下一步计划 |
+
+- 章节名照抄、顺序不动；很多现成 deck 会把"技术路线"并进"研究思路"，本预设要求单列，否则审计判缺章节。
+- **文献基本信息页四个必填项**：期刊名、影响因子（注明 JCR 年份）、发表日期（在线日 + 卷期）、期刊简介（出版社／学科范围／分区）。缺项 `deck_audit.py --skeleton lit` 会 WARN；IF 与分区必须写明年份与口径。
+- 版式：左侧常驻章节轨（当前节加粗、其余变浅），正文区右移让出版心：
+
+```python
+from deckkit import Deck
+
+LIT = ["文献基本信息", "研究背景和意义", "研究思路", "技术路线", "研究结果和讨论", "研究启示"]
+d = Deck(palette="gray", profile="plain")
+d.cover(eyebrow="文献汇报", title="…", subtitle="…")
+d.set_body(left=2.72, width=10.2)      # 让出左侧 2.55 in 的导航轨
+for i, sec in enumerate(LIT):
+    d.rail(LIT, i)                      # 每页画一次
+    d.content(f"{sec}：这一节要回答什么")
+```
+
+- 机检：`python deck_audit.py deck.pptx --profile plain --skeleton lit`（工作汇报用 `work`）会核对章节是否齐全、顺序是否颠倒、最后一页是否缺"下一步计划"。
 
 ---
 
@@ -222,6 +280,7 @@ python ..\..\skills\slide-visual-qa\scripts\deck_audit.py out\demo.pptx --expect
 
 `deck_audit.py` 检查：画布比例、元素越界、显著重叠、非标/未设字号、行动标题启发式
 （禁用词/长度/句末标点）、正文超词数、占位符残留、图片有效 dpi、备注缺失。
+加 `--profile plain` 另查：页面灰字/彩色字、页眉页脚页码、来源行带前缀或后缀注解、来源行是否加粗。
 退出码 0 通过 / 1 有 ERROR / 2 仅 WARN。
 
 ---
@@ -264,6 +323,30 @@ research-ppt-preset/
   （例如"范式"在某个子领域就是本词）在技能里改 `MARKETING` 词表，不要绕开检查。
 
 ## 更新日志
+
+### 1.2.0
+
+- **来源行规范**（这次改动的起因）：页面左下角的引文只写 `作者 et al 年份, 期刊`，
+  不写"依据：""数据：""原图取自"，也不在引文后面挂解释；许可（CC BY 4.0、仅裁取面板）与统计口径
+  （N = 37 为测试集）移入备注页。墨色加粗、一条一行，长串自动降到 11–13 pt。
+  示例：`Singh S et al 2024, Microbiome`、`Aune D et al 2016, BMJ；Eriksen AK et al 2024, Eur J Nutr`。
+- **plain 档位**（`Deck(profile="plain")`）：楷体 + Times New Roman、无页脚页码、图占满 12.5 in 版心、
+  页面文字全墨色（`#16202B`）、结论句 20–24 pt、来源行 15 pt 加粗。对应"本人例会汇报"那种朴素版式；
+  modern 档位（雅黑/Arial、页脚页码、左图右文）保持原样，两档共用同一套栅格与技能。
+- `deck_audit.py --profile plain` 新增机器可判项：页面灰字/彩色字、页眉页脚页码、来源行带前缀或后缀注解、
+  来源行未加粗。三套 deck（示例 demo、冒烟 plain、27 页组会 deck）实测 0 ERROR。
+- `deckkit`：新增 `credit()`（自动降字号、越线预警、前缀校验）、`PROFILES`、`Deck(profile=...)`；
+  `bullets/h2/callout/figure` 的 `left/width` 改为按档位解析，`figure(..., credit=...)` 直接带出处。
+- 技能文档同步：`ppt-design-system` 新增"来源行与引文行""两个档位"两节，`deck-copywriting-zh` 重写"引用标注"，
+  `research-ppt-overview` 的流程与交付物清单加入来源行检查，`slide-visual-qa` 补 plain 档位检查项，
+  persona 的版式硬规则加入档位与来源行两条。
+
+- **两类汇报的固定骨架 + 左侧章节轨**：文献汇报固定六节（文献基本信息／研究背景和意义／研究思路／
+  技术路线／研究结果和讨论／研究启示），工作汇报固定五节（研究背景／技术路线／前期进展／近期进展／
+  下一步计划）。`deckkit.rail()` 画左侧常驻章节轨，`Deck.set_body()` 让出版心；
+  `deck_audit.py --skeleton lit|work` 核对章节齐全与顺序，缺章节直接 ERROR。
+- `deck_audit.py` 的"话题标签"判定收紧为整词匹配（`研究背景` 通过、`研究背景及意义` 也通过，
+  但 `小结`、`结果展示` 仍报错），避免章节名被误判。
 
 ### 1.1.0
 

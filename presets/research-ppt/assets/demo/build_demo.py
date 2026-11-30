@@ -65,7 +65,7 @@ d.notes("章节页只停 5 秒，说出三条证据的次序，让听众知道�
 
 d.content("本文方法在三个数据集上均优于基线")
 d.figure(fig1, caption="图 1 ｜ 三个数据集上的 F1 对比（误差线为 5 折标准差）",
-         source="数据来源：示例合成实验（n = 5）", top=BODY_T)
+         source="数据来源：示例合成实验（n = 5）", top=BODY_T, width=FIG_W)
 d.bullets(["平均提升 0.11（0.72→0.86）", "三个数据集方向一致", "提升幅度大于折间波动"],
           left=MARGIN_L + FIG_W + GUTTER, width=TXT_W)
 d.notes("先说平均 +0.11，再点出三组方向一致；如果被问'提升是否只是折间波动'，"
