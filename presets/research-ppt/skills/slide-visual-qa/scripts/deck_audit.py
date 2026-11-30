@@ -110,12 +110,17 @@ def check_skeleton(prs, kind: str, errors, warns):
         idx = dict((k, i) for k, i in hits).get("文献基本信息")
         if idx:
             page = texts[idx - 1]
+            has_summary_table = any(
+                getattr(shp, "has_table", False) and len(shp.table.rows) >= 6
+                for shp in prs.slides[idx - 1].shapes)
             items = [
                 ("期刊名", ()),                                   # 无法机判，跳过
                 ("影响因子", ("影响因子", "IF", "Impact Factor")),
                 ("发表日期", ("发表", "日期", "在线", "卷", "期")),
                 ("期刊简介", ("简介", "出版社", "分区", "Q1", "Q2", "scope")),
             ]
+            if has_summary_table:            # 主题汇报/汇总表：四项改由表头承担
+                items = [it for it in items if it[0] == "影响因子"]
             lack = [name for name, keys in items
                     if keys and not any(k.lower() in page.lower() for k in keys)]
             if lack:
