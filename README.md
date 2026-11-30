@@ -2,13 +2,15 @@
 
 面向**科研成果汇报**的 DSH Agent 预设：组会/进展汇报、开题与中期、毕业答辩、学术会议 talk、基金与项目评审。
 
-它不是一个"帮我做 PPT"的提示词合集，而是一套**可执行的版式系统 + 出图规范 + 渲染质检流水线**：
+它不是一个"帮我做 PPT"的提示词合集，而是一套**可执行的版式系统 + 出图规范 + 语体规范 + 渲染质检流水线**：
 栅格、字号、配色写成可 import 的 Python 令牌（`deckkit.py`），图表按最终投放尺寸出图（`mpl_academic.py`），
-每页生成后自动渲染成 PNG 跑机器审计（`deck_audit.py`），人为审美判断退到"看联系表"这一步。
+页面文字按学术语体约束并经 `voice_lint.py` 逐页检查，每页生成后自动渲染成 PNG 跑机器审计（`deck_audit.py`），
+人为审美判断退到"看联系表"这一步。
 
 - 预设 id：`research-ppt`
 - 预设名：`科研PPT制作`
-- 技能数：12
+- 版本：`1.1.0`
+- 技能数：13
 - 许可：MIT（整合的上游技能见 [SOURCES.md](presets/research-ppt/SOURCES.md)）
 
 ![示例 deck 联系表](docs/preview.png)
@@ -30,6 +32,7 @@
 | 数字对不上，被问"这个 0.86 哪来的"答不出 | **数字必须溯源**；图注带 n 与统计含义，来源行写数据集出处与许可 |
 | 生成完就交付，溢出/压字在别人机器上才暴露 | 必须渲染每页 PNG → 拼联系表 → 跑 `deck_audit.py` → 修 → **再渲染** |
 | 没有讲稿，现场靠临场 | 每页备注含讲稿要点、过渡句、预演问答；答辩场景还要求备用页 |
+| 文字一股"AI 味"：赋能/助力/显著提升/综上所述 | 页面语体按**学术写作**约束：断言强度分级、限定语、无排比无口号；`voice_lint.py` 逐页查 P0 营销词 |
 | 只有成功叙事 | 局限页强制"限制 → 影响 → 缓解"三行 |
 
 ---
@@ -76,7 +79,7 @@ plugin_manager  action: install_bundle
 ```
 
 它会：① 先问清场合/听众/核心结论 → ② 给逐页大纲等你确认 → ③ 生成骨架版看节奏 →
-④ 按尺寸出图 + 写页面 → ⑤ 渲染、审计、返工 → ⑥ 交付 pptx/pdf/联系表/备注/交付说明。
+④ 按尺寸出图 + 写页面 → ⑤ 渲染、审计、返工 → ⑥ 语体终检（`voice_lint.py` 清零 P0）→ 交付 pptx/pdf/联系表/备注/交付说明。
 
 ### 五种场合的默认参数
 
@@ -94,12 +97,13 @@ plugin_manager  action: install_bundle
 
 ## 预设里有什么
 
-12 个技能 = 5 个自研（流程/文字/版式/出图/质检）+ 1 个重写（叙事）+ 6 个整合自上游（工具手册/模板/讲稿/Beamer/流水线）。
+13 个技能 = 6 个自研（流程/文字/语体/版式/出图/质检）+ 1 个重写（叙事）+ 6 个整合自上游（工具手册/模板/讲稿/Beamer/流水线）。
 
 | 技能 | 什么时候用 | 来源 |
 |---|---|---|
-| **research-ppt-overview** | 一接到"做 PPT"就先读：五步流程、技能分工、交付清单、10 类失败模式 | 本仓库原创 |
-| **academic-deck-narrative** | 定大纲、拆页、写行动标题：四类场合配比、五幕叙事弧、16 种页面骨架 | 重写自 [academic-pptx-skill](https://github.com/gabberflast/academic-pptx-skill)（MIT） |
+| **research-ppt-overview** | 一接到"做 PPT"就先读：六步流程、技能分工、交付清单、10 类失败模式 | 本仓库原创 |
+| **academic-deck-narrative** | 定大纲、拆页、写行动标题：五类场合配比、五幕叙事弧、16 种页面骨架 | 重写自 [academic-pptx-skill](https://github.com/gabberflast/academic-pptx-skill)（MIT） |
+| **academic-voice-zh** | 写页面文字之前/之后：学术语体规范、断言强度分级、AI 腔清单（P0/P1/P2）、四类页面模板、改写对照；`scripts/voice_lint.py` | 本仓库原创 |
 | **deck-copywriting-zh** | 写标题与要点：四种标题句式、动词表、中英混排、数字口径、局限措辞、备注写法 | 本仓库原创 |
 | **ppt-design-system** | 版式拿不准时：栅格、字号阶梯、六套配色、三线表、页脚页码；`scripts/deckkit.py` | 本仓库原创 |
 | **research-figure-spec** | 做图/改图：投放尺寸建画布、坐标轴、误差线、显著性、图上标注、图注来源；`scripts/mpl_academic.py` | 本仓库原创 |
@@ -143,6 +147,36 @@ shell（按平台二选一）→ 时间上下文 → 文件系统/搜索 → 后
 | ochre | `#4A3728` | `#8C5A2B` | `#4C7A62` | 地质/考古/材料 |
 | indigo | `#14213D` | `#3D5A80` | `#A23B72` | 医学/神经科学 |
 | gray | `#1A1A1A` | `#6E6E6E` | `#B3261E` | 极简/黑白打印 |
+
+---
+
+## 语体系统（1.1.0 新增）
+
+页面文字不是"把摘要贴上去"，也不是"把营销文案砍短"，而是**学术语体的压缩**：
+
+```
+学术语体 = 主张 + 证据 + 强度 + 范围
+AI 腔   = 主张 + 形容词 × 3 + 排比
+```
+
+- **断言强度分级**（不许越级）：确证用"表明/证实"，一般用"支持/与…一致"，
+  弱证据用"提示/倾向于/初步显示"，未验证用"可能/有待验证"。
+- **限定三件套**：范围（在哪些数据集/样本/条件下）、条件（缺失率 > 40% 时）、口径（F1、5 折均值）。
+- **P0 硬禁**（`voice_lint.py` 判 ERROR）：赋能/助力/打造/新范式/一站式等营销动词，
+  "综上所述/理论意义/奠定基础"等空收尾，无数字的强断言（"显著提升"），感叹号与 emoji，冒号召唤体，
+  "首先…其次…最后"三段式排比。
+- **P1/P2 提醒**：连接词堆砌（然而/此外/同时连用）、破折号叙事、整齐强迫症（三条要点等长）、
+  抽象名词密度过高、绝对化（显著/大幅/极大）、翻译腔（"这是非常重要的"）。
+- **两套语体分工**：页面文字 = 压缩的学术语体（≤ 40 字）；备注讲稿 = 口语（可以有"然后""我们来看"）。
+  两者不是同一套标准，混用是 AI 味的常见来源。
+
+```powershell
+python presets/research-ppt/skills/academic-voice-zh/scripts/voice_lint.py out\demo.pptx --max-level P1
+# 退出码 0 通过 / 1 有 P0 / 2 仅 P1·P2
+```
+
+规则来源：中文"去 AI 味"写作实践（CSDN 两篇实测文章）+ 英文 [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)（MIT）的分级思路，
+中文规则为本仓库原创。
 
 ---
 
@@ -196,8 +230,9 @@ research-ppt-preset/
 ├─ presets/research-ppt/
 │  ├─ SOURCES.md                    # 上游来源与许可
 │  ├─ assets/demo/                  # 6 页示例：build_demo.py / figs / demo-preview.pptx
-│  └─ skills/                       # 12 个技能，每个一个目录一个 SKILL.md
-│     ├─ research-ppt-overview/      ├─ academic-deck-narrative/   ├─ deck-copywriting-zh/
+│  └─ skills/                       # 13 个技能，每个一个目录一个 SKILL.md
+│     ├─ research-ppt-overview/      ├─ academic-deck-narrative/   ├─ academic-voice-zh/
+│     ├─ deck-copywriting-zh/        │  └─ scripts/voice_lint.py
 │     ├─ ppt-design-system/          │  └─ scripts/deckkit.py
 │     ├─ research-figure-spec/       │  └─ scripts/mpl_academic.py
 │     ├─ slide-visual-qa/            │  └─ scripts/{render_pptx.ps1, contact_sheet.py, deck_audit.py}
@@ -220,6 +255,24 @@ research-ppt-preset/
   正文与脚本是上游英文原文，中文尺度约定以 `ppt-design-system` 为准（冲突时以后者为准）。
 - **上游三个技能未声明许可证**（paper-to-deck / academic-deck-templates-zh / ppt-speech-writer）：
   已完整保留出处与作者，商用前请自行联系上游作者确认。
+- **语体规则是启发式**：`voice_lint.py` 查的是词表与句式模式，不懂你的领域——术语冲突时
+  （例如"范式"在某个子领域就是本词）在技能里改 `MARKETING` 词表，不要绕开检查。
+
+## 更新日志
+
+### 1.1.0
+
+- 新增技能 `academic-voice-zh`（学术语体规范 + `scripts/voice_lint.py` 逐页语体检查）。
+- 六步流程：交付前增加"语体终检"，把"文字像不像学术写作"变成可执行的检查项，而不是主观感觉。
+- 重写 `academic-deck-narrative`：换成中文叙述的五幕结构、五类场合配比、16 种页面骨架与验收清单。
+- 修复 1.0.0 的回归：`tools/adapt-frontmatter.py` 的幂等删除逻辑会把上游正文整段当作适配段删掉，
+  导致 7 个技能的 `SKILL.md` 只剩标题。现已在脚本里修根因（标记行自身参与结束判定）并加两道防呆
+  （正文 < 400 字符拒写、新文本比旧文本短 20% 拒写），正文按上游原文重新回填。
+- `deck-copywriting-zh` 增加"汇报语言 ≠ 营销语言"一节，并与 `academic-voice-zh` 分工（语体 vs 压缩）。
+
+### 1.0.0
+
+- 初版：12 技能、六套配色、`deckkit.py` / `mpl_academic.py` / `deck_audit.py`、6 页示例 deck。
 
 ## 致谢
 

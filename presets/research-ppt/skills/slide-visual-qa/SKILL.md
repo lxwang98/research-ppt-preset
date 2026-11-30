@@ -18,8 +18,13 @@ python scripts\contact_sheet.py out\render out\contact.png --cols 2 --width 940
 
 # 3) 机器审计（越界/重叠/字号/占位符/dpi/备注）
 python scripts\deck_audit.py out\deck.pptx --expect 16 --profile defense
+
+# 4) 语体审计（营销词/排比/无数字强断言/"综上所述"式收尾）——见 academic-voice-zh
+python ..\academic-voice-zh\scripts\voice_lint.py out\deck.pptx
 ```
 看图的顺序：**联系表看节奏 → 单页原图看细节 → 审计报告看漏项**。
+
+版式审计（`deck_audit.py`）与语体审计（`voice_lint.py`）各管一半：前者答"看得清吗"，后者答"说得对吗"。两个都过，才轮到人读一遍。
 
 ## 1. 三屏法（判断版式是否专业）
 

@@ -23,7 +23,18 @@
 | `ppt-design-system`（含 `scripts/deckkit.py`） | 16:9 学术栅格与可执行设计令牌，本仓库原创 |
 | `research-figure-spec`（含 `scripts/mpl_academic.py`） | 出图规范与 matplotlib 封装，本仓库原创 |
 | `slide-visual-qa`（含 `scripts/deck_audit.py`、`render_pptx.ps1`、`contact_sheet.py`） | 渲染与视觉质检流水线，本仓库原创 |
+| `academic-voice-zh`（含 `scripts/voice_lint.py`） | 学术语体规范与逐页语体检查，本仓库原创；分级思路参考 [avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)（MIT）的 P0/P1/P2 严重度划分，中文规则与词表为原创 |
 | `assets/demo/build_demo.py` | 6 页示例 deck（示例数据，非真实结论） |
+
+## 语体规则的参考来源
+
+`academic-voice-zh` 的词表与句式规则来自两类参考，规则本身是本仓库原创：
+
+- 中文"去 AI 味"写作实践（CSDN 上两篇实测文章：AI 腔清单与改写手法对照）——提供现象清单，
+  本仓库把它映射成页面文字的 P0/P1/P2 分级与可测模式。
+- [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing)（MIT，v3.41.0）——
+  提供严重度分层与"Never inject"（不要为了像人而编造人味）的思路。该技能正文只校准英文，
+  未在本仓库分发。
 
 ## 整合方式
 

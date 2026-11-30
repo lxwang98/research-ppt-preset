@@ -96,12 +96,17 @@ FM_RE = re.compile(r"^---\r?\n(.*?)\r?\n---\r?\n", re.S)
 
 
 def strip_block(body: str) -> str:
-    """幂等：先删掉上一次插入的适配段（从标记行到含 `SOURCE.md`。的行）。"""
+    """幂等：先删掉上一次插入的适配段（从标记行到含 `SOURCE.md`。的行）。
+
+    注意：适配段常常是**一整行**（标记与 `SOURCE.md` 在同一行），所以标记行自己
+    也要参与结束判定——旧版在标记行直接 continue，导致这一行永远等不到结束条件，
+    把后面整篇正文全部当作适配段删掉（这正是 1.0.0 里 7 个技能正文被写坏的原因）。
+    """
     out, dropping = [], False
     for line in body.splitlines():
-        if line.startswith("> **本预设适配**"):
+        starts = line.startswith("> **本预设适配**")
+        if starts:
             dropping = True
-            continue
         if dropping:
             if "SOURCE.md" in line:
                 dropping = False
@@ -117,6 +122,10 @@ def rewrite(skill_dir: Path, desc: str, repo: str, upstream: str, lic: str, note
     if not m:
         return f"{skill_dir.name}: 没有 front matter，跳过"
     body = text[m.end():]
+    # 上游正文必须真的在文件里：只剩 front matter + H1 + 适配段的文件说明曾经被写坏过。
+    if len(body.strip()) < 400:
+        return (f"{skill_dir.name}: 正文疑似为空（{len(body.strip())} 字符），"
+                f"请先从上游恢复正文再运行本脚本")
 
     # 保留除 name/description 之外的上游键（version、allowed-tools、argument-hint…）
     # 上游有些 description 写成 `|` / `>` 多行块，逐行删会留下续行垃圾，所以用 yaml 解析。
@@ -154,7 +163,15 @@ def rewrite(skill_dir: Path, desc: str, repo: str, upstream: str, lic: str, note
     else:
         body = f"{block}\n\n{b}"
 
-    f.write_text("\n".join(header) + "\n" + body, encoding="utf-8")
+    new_text = "\n".join(header) + "\n" + body
+
+    # 防呆：正文一旦被写丢就是不可逆的（上游 _research 克隆不在仓库里），
+    # 所以新文本比旧文本短 20% 以上就拒绝写入，让人工确认。
+    if len(new_text) < len(text) * 0.8:
+        return (f"{skill_dir.name}: 拒绝写入（{len(text)} -> {len(new_text)} 字符，"
+                f"疑似丢失正文），请人工检查")
+
+    f.write_text(new_text, encoding="utf-8")
 
     (skill_dir / "SOURCE.md").write_text(
         f"""# 来源与许可
