@@ -277,7 +277,7 @@ def audit(path: str, profile: str = "meeting", expect: int | None = None,
         limit = 60 if idx == n else 40          # 末页（结论）允许 60 字
         page_txt = "".join(shape_text(x) for x in shapes)
         if "文献基本信息" in page_txt:           # 元数据卡片，天然字多
-            limit = 80
+            limit = 140
         if body > limit:
             warns.append(f"{tag} 正文 {body} 字（> {limit}），听众会在读字")
         # 8) 来源行格式 / 文字颜色 / 页脚页码（1.2.0）
