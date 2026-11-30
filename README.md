@@ -1,5 +1,10 @@
 # 科研PPT制作 · DeepSeek Harness Agent 预设
 
+[![release](https://img.shields.io/github/v/release/lxwang98/research-ppt-preset?label=release)](https://github.com/lxwang98/research-ppt-preset/releases)
+[![license](https://img.shields.io/github/license/lxwang98/research-ppt-preset)](LICENSE)
+[![skills](https://img.shields.io/badge/skills-13-1f4e79)](presets/research-ppt/skills)
+[![stars](https://img.shields.io/github/stars/lxwang98/research-ppt-preset?style=flat)](https://github.com/lxwang98/research-ppt-preset/stargazers)
+
 面向**科研成果汇报**的 DSH Agent 预设：组会/进展汇报、开题与中期、毕业答辩、学术会议 talk、基金与项目评审。
 
 它不是一个"帮我做 PPT"的提示词合集，而是一套**可执行的版式系统 + 出图规范 + 语体规范 + 渲染质检流水线**：
