@@ -1,0 +1,14 @@
+# 生成物与中间产物
+out/
+/presets/research-ppt/assets/demo/figs/
+*.pyc
+__pycache__/
+.pytest_cache/
+*.bak
+*.bak-*
+
+# 本机/个人
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
