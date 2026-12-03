@@ -28,9 +28,10 @@ description: 科研汇报 PPT 的总调度说明：从组会/开题/答辩/会�
 ④ 生成 deck        → ppt-design-system：deckkit 搭建；先做"骨架版"（标题+图位+占位文字）
 ⑤ 质检与返工       → slide-visual-qa：渲染 → 联系表 → deck_audit → 修 → 再渲染
 ⑥ 语体终检         → academic-voice-zh：voice_lint 清 P0，再逐页核断言强度与限定
+                     基准是作者自己综述的写法（references/author-voice.md），不是通用学术规范
 ```
 
-**第 ⑥ 步不可省**：版式对了不等于文字对。指标、论断、限定语的语体问题，听众当场就会感觉"不对味"，却说不清哪里不对——`voice_lint.py` 把可机械判的那部分（营销词、排比、无数字的强断言、"综上所述"式收尾）直接标出来。
+**第 ⑥ 步不可省**：版式对了不等于文字对。指标、论断、限定语的语体问题，听众当场就会感觉"不对味"，却说不清哪里不对——`voice_lint.py` 把可机械判的那部分（营销词、排比、无数字的强断言、"综上所述"式收尾、要点无谓语、整页无证据）直接标出来。语体基准拿不准时，先跑 `tools/voice-profile.py` 复核作者语料的实测数字再动笔。
 
 **第 ② 步必须先给用户看大纲**：改大纲 5 分钟，改完 20 页 PPT 半小时。大纲里每页写成"行动标题 + 一句证据"，用户点头后再动代码。
 
@@ -43,7 +44,7 @@ description: 科研汇报 PPT 的总调度说明：从组会/开题/答辩/会�
 | `research-ppt-overview`（本文） | 流程、分工、交付标准 | 一开始 |
 | `academic-deck-narrative` | 页数预算、五幕叙事弧、行动标题、页面骨架、验收清单 | 定大纲时 |
 | `deck-copywriting-zh` | 中文文字口径：标题句式、要点压缩、中英混排、局限措辞、备注 | 写标题和要点时 |
-| `academic-voice-zh` | 学术语体：断言强度分级、限定三件套、AI 腔清单、改写对照 + `voice_lint.py` | 写或改任何页面文字时；定稿前必跑 |
+| `academic-voice-zh` | 作者综述语体基准（句长 32 字、冒号标题、"这一X"承接、"X 而非 Y"）、断言强度分级、限定三件套、AI 腔清单、改写对照 + `voice_lint.py`；语体统计用 `tools/voice-profile.py` | 写或改任何页面文字时；定稿前必跑 |
 | `research-figure-spec` | 出图规范 + `mpl_academic.py`：尺寸、坐标轴、误差、标注、三线表、图注 | 做图/改图时 |
 | `ppt-design-system` | 栅格、字号、配色、页脚页码 + `deckkit.py`：封面/章节/要点/图/表/结论条 | 写生成代码时 |
 | `slide-visual-qa` | 渲染、联系表、`deck_audit.py`、三屏法、返工顺序 | 每次生成后 |

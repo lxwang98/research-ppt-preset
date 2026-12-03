@@ -53,6 +53,18 @@ CJK = r"\u4e00-\u9fff"
 RE_CJK_LATIN = re.compile(rf"[{CJK}][A-Za-z0-9]")
 RE_HALF_PUNCT = re.compile(rf"[{CJK}][,;:!?]|[{CJK}]\(")
 RE_EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+RE_QUESTION = re.compile(r"[？?]")
+# 括号引注：（Horvath 2013）／（López‑Otín et al, 2023）／(Gompertz 1825)
+RE_CITE = re.compile(r"[（(][^（）()]{1,40}?(?:19|20)\d{2}[a-z]?[）)]")
+# 作者语体：要点里"有谓语"的判据（动作/状态动词，不含泛化虚词）
+VERBS = ("提升", "提高", "优于", "高于", "低于", "下降", "降低", "达到", "来自", "对应",
+         "显示", "表明", "提示", "取决", "依赖", "导致", "覆盖", "承担", "减少", "增加",
+         "维持", "保持", "支持", "一致", "优于", "接近", "超过", "缩短", "延长", "抵消",
+         "解释", "替代", "替换", "转为", "降至", "升至", "翻倍", "减半", "触发", "抑制")
+
+
+def cjk_len(text: str) -> int:
+    return len(re.findall(f"[{CJK}]", text))
 
 
 # ---------------------------------------------------------------- 工具
@@ -123,7 +135,6 @@ def lint_slide(idx: int, slide) -> list[dict]:
                 add("P0", "parallel", f"三段式排比「{m.group(0)}」：删掉修辞，留证据那一半", text)
         if "！" in text or "!" in text or RE_EMOJI.search(text):
             add("P0", "emotion", "感叹号 / emoji：页面文字不承载情绪", text)
-
     for sent in sentences(page):
         if any(w in sent for w in STRONG) and not re.search(r"\d", sent):
             hit = next(w for w in STRONG if w in sent)
@@ -158,6 +169,24 @@ def lint_slide(idx: int, slide) -> list[dict]:
                 add("P2", "uniform",
                     f"{len(items)} 条要点长度差 ≤2 字（{lens}）：详略不均才是论证", text)
 
+    # --- P1（作者语体：要点层面）-----------------------------------------------
+    for lb, text in blocks:
+        if lb != "正文":
+            continue
+        items = bullets_of(text)
+        for it in items:
+            n = cjk_len(it)
+            if n > 24:
+                add("P1", "point-too-long", f"要点 {n} 字（>24 字）：压成一行，其余移入备注", it)
+        if len(items) >= 3 and not any(
+                any(v in it for v in VERBS) or re.search(r"\d", it) for it in items):
+            add("P1", "noun-pile",
+                f"{len(items)} 条要点都没有谓语或数字：补一个动词/数字（作者语体少用名词堆叠）", text)
+    if len(body) > 40 and not re.search(r"\d", body) and not RE_CITE.search(body):
+        add("P1", "no-evidence", "整页无数字、无括号引注：补证据，或把判断降级为「提示/可能」", body)
+    if RE_QUESTION.search(page):
+        add("P1", "question", "页面出现问号（语料 0.05/千字）：改陈述句，设问只放讲稿备注", page)
+
     # --- P2 -----------------------------------------------------------------
     if len(title) > 24 and not title.isascii():
         add("P2", "long-title", f"标题 {len(title)} 字（>24）：可能塞了两个论点", title)
@@ -171,8 +200,16 @@ def lint_slide(idx: int, slide) -> list[dict]:
 def lint(path: str) -> list[dict]:
     prs = Presentation(path)
     issues: list[dict] = []
+    pages = []
     for i, slide in enumerate(prs.slides, 1):
         issues.extend(lint_slide(i, slide))
+        pages.append("\n".join(t for _, t in shape_texts(slide)))
+    # 整份 deck：既无括号引注、也无"来源"标注行，通常是证据链没落到页面上
+    if (len(pages) >= 4 and not any(RE_CITE.search(p) for p in pages)
+            and not any("来源" in p for p in pages)):
+        issues.append({"slide": 0, "level": "P2", "code": "deck-no-citation",
+                       "msg": "全篇没有一处（作者，年份）式引注、也没有来源行：学术汇报通常在页脚标出处",
+                       "excerpt": ""})
     return issues
 
 
